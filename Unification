@@ -1,0 +1,67 @@
+def is_variable(x):
+    # Variables are strings starting with a lowercase letter (e.g., 'x', 'y')
+    return isinstance(x, str) and x[0].islower()
+
+def is_compound(x):
+    # Compound expressions (predicates/functions) are represented as tuples: ('P', ['x', 'A'])
+    return isinstance(x, tuple) and len(x) == 2
+
+def occur_check(var, x, subst):
+    """Prevents infinite loops like unifying x with f(x)."""
+    if var == x:
+        return True
+    elif is_variable(x) and x in subst:
+        return occur_check(var, subst[x], subst)
+    elif is_compound(x):
+        return any(occur_check(var, arg, subst) for arg in x[1])
+    return False
+
+def unify_var(var, x, subst):
+    if var in subst:
+        return unify(subst[var], x, subst)
+    elif is_variable(x) and x in subst:
+        return unify(var, subst[x], subst)
+    elif occur_check(var, x, subst):
+        return None  # Failure due to occur check
+    else:
+        new_subst = subst.copy()
+        new_subst[var] = x
+        return new_subst
+
+def unify(x, y, subst=None):
+    """Finds the Most General Unifier (MGU) for expressions x and y."""
+    if subst is None:
+        subst = {}
+        
+    if subst is None:
+        return None
+    elif x == y:
+        return subst
+    elif is_variable(x):
+        return unify_var(x, y, subst)
+    elif is_variable(y):
+        return unify_var(y, x, subst)
+    elif is_compound(x) and is_compound(y):
+        # Predicate/function names and argument counts must match
+        if x[0] != y[0] or len(x[1]) != len(y[1]):
+            return None
+        return unify(x[1], y[1], subst)
+    elif isinstance(x, list) and isinstance(y, list):
+        if len(x) != len(y):
+            return None
+        for a, b in zip(x, y):
+            subst = unify(a, b, subst)
+            if subst is None:
+                return None
+        return subst
+    else:
+        return None  # Constants don't match or incompatible types
+
+# Example Usage:
+# Expressions: Knows(John, x) and Knows(y, Mother(y))
+# Syntax: Variables = lowercase ('x'), Constants = uppercase ('John'), Predicates/Functions = ('Name', [args])
+expr1 = ('Knows', ['John', 'x'])
+expr2 = ('Knows', ['y', ('Mother', ['y'])])
+
+mgu = unify(expr1, expr2)
+print("Most General Unifier (MGU):", mgu)
