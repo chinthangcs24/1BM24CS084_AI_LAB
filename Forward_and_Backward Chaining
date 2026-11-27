@@ -1,0 +1,139 @@
+import itertools
+
+# --- Unification Helpers (from previous problem) ---
+def is_variable(x):
+    return isinstance(x, str) and x.islower()
+
+def unify_var(var, x, subst):
+    if var in subst:
+        return unify(subst[var], x, subst)
+    elif is_variable(x) and x in subst:
+        return unify(var, subst[x], subst)
+    else:
+        new_subst = subst.copy()
+        new_subst[var] = x
+        return new_subst
+
+def unify(x, y, subst=None):
+    if subst is None:
+        subst = {}
+    if subst is None:
+        return None
+    elif x == y:
+        return subst
+    elif is_variable(x):
+        return unify_var(x, y, subst)
+    elif is_variable(y):
+        return unify_var(y, x, subst)
+    elif isinstance(x, tuple) and isinstance(y, tuple):
+        if x[0] != y[0] or len(x[1]) != len(y[1]):
+            return None
+        for a, b in zip(x[1], y[1]):
+            subst = unify(a, b, subst)
+            if subst is None:
+                return None
+        return subst
+    return None
+
+def substitute(atom, subst):
+    """Replaces variables in an atom using the given substitution."""
+    pred, args = atom
+    new_args = []
+    for arg in args:
+        while is_variable(arg) and arg in subst:
+            arg = subst[arg]
+        new_args.append(arg)
+    return (pred, tuple(new_args))
+
+# --- Knowledge Base ---
+# Facts: tuples of ('Predicate', ('Constant1', ...))
+facts = [
+    ('American', ('West',)),
+    ('Missile', ('M1',)),
+    ('Owns', ('Nono', 'M1')),
+    ('Enemy', ('Nono', 'America'))
+]
+
+# Rules: list of (premises_list, conclusion_atom)
+# Standard "Colonel West is a criminal" FOL problem
+rules = [
+    ([('Missile', ('x',))], ('Weapon', ('x',))),
+    ([('Missile', ('x',)), ('Owns', ('Nono', 'x'))], ('Sells', ('West', 'x', 'Nono'))),
+    ([('Enemy', ('x', 'America'))], ('Hostile', ('x',))),
+    ([('American', ('x',)), ('Weapon', ('y',)), ('Sells', ('x', 'y', 'z')), ('Hostile', ('z',))], ('Criminal', ('x',)))
+]
+
+# --- 1. Forward Chaining ---
+def forward_chaining(kb_facts, kb_rules, query):
+    inferred = set(kb_facts)
+    while True:
+        new_facts = set()
+        for premises, conclusion in kb_rules:
+            # Find all combinations of known facts matching the number of premises
+            for fact_combo in itertools.product(inferred, repeat=len(premises)):
+                subst = {}
+                for premise, fact in zip(premises, fact_combo):
+                    subst = unify(premise, fact, subst)
+                    if subst is None:
+                        break
+                if subst is not None:
+                    new_atom = substitute(conclusion, subst)
+                    if new_atom not in inferred:
+                        new_facts.add(new_atom)
+                        if unify(new_atom, query) is not None:
+                            return True, inferred | new_facts
+        if not new_facts:
+            break
+        inferred |= new_facts
+    return False, inferred
+
+# --- 2. Backward Chaining ---
+def backward_chaining(kb_facts, kb_rules, goals, subst=None):
+    if subst is None:
+        subst = {}
+    if not goals:
+        return [subst]
+    
+    first_goal = substitute(goals[0], subst)
+    rest_goals = goals[1:]
+    answers = []
+
+    # Check if goal directly matches a known fact
+    for fact in kb_facts:
+        s = unify(first_goal, fact, subst.copy())
+        if s is not None:
+            answers.extend(backward_chaining(kb_facts, kb_rules, rest_goals, s))
+
+    # Check if goal matches the conclusion of a rule
+    for i, (premises, conclusion) in enumerate(kb_rules):
+        # Standardize variables apart to avoid variable name clashes across recursive calls
+        var_map = {}
+        def rename(atom):
+            pred, args = atom
+            new_args = []
+            for a in args:
+                if is_variable(a):
+                    if a not in var_map:
+                        var_map[a] = f"{a}_{len(subst)}_{i}"
+                    new_args.append(var_map[a])
+                else:
+                    new_args.append(a)
+            return (pred, tuple(new_args))
+
+        std_premises = [rename(p) for p in premises]
+        std_conclusion = rename(conclusion)
+
+        s = unify(first_goal, std_conclusion, subst.copy())
+        if s is not None:
+            answers.extend(backward_chaining(kb_facts, kb_rules, std_premises + rest_goals, s))
+
+    return answers
+
+# --- Example Execution ---
+query = ('Criminal', ('West',))
+
+fc_result, all_facts = forward_chaining(facts, rules, query)
+print("Forward Chaining Query Proved:", fc_result)
+
+bc_substitutions = backward_chaining(facts, rules, [query])
+print("Backward Chaining Query Proved:", len(bc_substitutions) > 0)
