@@ -1,0 +1,50 @@
+
+import math
+import random
+
+# Objective function
+def objective(x):
+    return x**2 + 4*x + 4
+
+# Simulated Annealing Algorithm
+def simulated_annealing():
+    current = random.uniform(-10, 10)
+    current_cost = objective(current)
+
+    temperature = 1000
+    cooling_rate = 0.95
+    min_temperature = 0.001
+
+    best = current
+    best_cost = current_cost
+
+    while temperature > min_temperature:
+
+        # Generate a neighboring solution
+        new = current + random.uniform(-1, 1)
+        new_cost = objective(new)
+
+        # Calculate change in cost
+        delta = new_cost - current_cost
+
+        # Accept or reject the new solution
+        if delta < 0 or random.random() < math.exp(-delta / temperature):
+            current = new
+            current_cost = new_cost
+
+        # Update best solution
+        if current_cost < best_cost:
+            best = current
+            best_cost = current_cost
+
+        # Reduce temperature
+        temperature *= cooling_rate
+
+    return best, best_cost
+
+
+# Main program
+solution, cost = simulated_annealing()
+
+print("Best Solution:", solution)
+print("Minimum Cost:", cost)
