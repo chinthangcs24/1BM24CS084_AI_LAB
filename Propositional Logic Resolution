@@ -1,0 +1,55 @@
+def negate_literal(lit):
+    return lit[1:] if lit.startswith('~') else '~' + lit
+
+def resolve(ci, cj):
+    resolvents = []
+    for lit in ci:
+        neg = negate_literal(lit)
+        if neg in cj:
+            new_clause = list(set(ci + cj))
+            new_clause.remove(lit)
+            new_clause.remove(neg)
+            resolvents.append(sorted(new_clause))
+    return resolvents
+
+def pl_resolution(kb, query):
+    # Add negated query to KB (Proof by Contradiction)
+    clauses = [sorted(c) for c in kb]
+    clauses.append([negate_literal(query)])
+    
+    new = []
+    while True:
+        n = len(clauses)
+        for i in range(n):
+            for j in range(i + 1, n):
+                resolvents = resolve(clauses[i], clauses[j])
+                if [] in resolvents:  # Empty clause derived -> Query is entailed!
+                    return True
+                for r in resolvents:
+                    if r not in new:
+                        new.append(r)
+        
+        if all(c in clauses for c in new):
+            return False  # No new clauses can be derived
+        
+        for c in new:
+            if c not in clauses:
+                clauses.append(c)
+
+# Example Knowledge Base in CNF:
+# 1. P -> Q  ===  (~P v Q)
+# 2. Q -> R  ===  (~Q v R)
+# 3. P       ===  (P)
+kb = [
+    ['~P', 'Q'],
+    ['~Q', 'R'],
+    ['P']
+]
+query = 'R'
+
+print("Knowledge Base:", kb)
+print("Query:", query)
+if pl_resolution(kb, query):
+    print(f"Result: Query '{query}' is PROVED by Resolution.")
+else:
+    print(f"Result: Query '{query}' CANNOT be proved.")
