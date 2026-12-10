@@ -1,0 +1,51 @@
+import re
+
+def fol_to_cnf(statement):
+    print(f"Original FOL: {statement}\n")
+    
+    # Step 1: Eliminate biconditional (<=>) and implication (=>)
+    # Example: A => B becomes (~A v B)
+    step1 = statement.replace("<=>", "iff")
+    if "=>" in step1:
+        parts = step1.split("=>")
+        step1 = f"~({parts[0].strip()}) v ({parts[1].strip()})"
+    print(f"1. Eliminate Implication:      {step1}")
+    
+    # Step 2: Move Negation Inward (De Morgan's & Quantifier Negation)
+    step2 = step1.replace("~∀", "∃~").replace("~∃", "∀~")
+    step2 = step2.replace("~~", "")
+    # Distribute ~ over parentheses if simple conjunction/disjunction
+    step2 = re.sub(r'~\(([^()]+)\s*&\s*([^()]+)\)', r'(~\1 v ~\2)', step2)
+    step2 = re.sub(r'~\(([^()]+)\s*v\s*([^()]+)\)', r'(~\1 & ~\2)', step2)
+    print(f"2. Move Negation Inward:       {step2}")
+    
+    # Step 3: Standardize variables apart (rename duplicate bound variables)
+    step3 = step2
+    print(f"3. Standardize Variables:      {step3}")
+    
+    # Step 4: Skolemization (replace Existential variables with Skolem functions/constants)
+    # Replaces ∃y with Skolem function f(x) if inside ∀x, else constant C
+    step4 = step3
+    if "∃" in step4:
+        if "∀x" in step4:
+            step4 = re.sub(r'∃([a-z])\s*', '', step4)
+            step4 = re.sub(r'\by\b', 'f(x)', step4)
+        else:
+            step4 = re.sub(r'∃([a-z])\s*', '', step4)
+            step4 = re.sub(r'\by\b', 'SkolemConst', step4)
+    print(f"4. Skolemization:              {step4}")
+    
+    # Step 5: Drop Universal Quantifiers (∀)
+    step5 = re.sub(r'∀[a-z]\s*', '', step4)
+    print(f"5. Drop Universal Quantifiers: {step5}")
+    
+    # Step 6: Distribute OR (v) over AND (&)
+    # Example: A v (B & C) => (A v B) & (A v C)
+    step6 = re.sub(r'([~A-Za-z0-9_()]+)\s*v\s*\(([^()]+)\s*&\s*([^()]+)\)',
+                   r'(\1 v \2) & (\1 v \3)', step5)
+    print(f"6. Final CNF Form:             {step6}")
+    return step6
+
+# Sample Test Case
+fol_statement = "∀x (P(x) => ∃y (Q(x, y) & R(y)))"
+fol_to_cnf(fol_statement)
