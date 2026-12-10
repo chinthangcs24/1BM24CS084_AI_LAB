@@ -1,0 +1,38 @@
+import math
+
+def alphabeta(depth, node_index, is_maximizing, values, alpha, beta, max_depth):
+    # Base case: leaf node reached
+    if depth == max_depth:
+        return values[node_index]
+
+    if is_maximizing:
+        best = -math.inf
+        # Explore left and right children
+        for i in range(2):
+            val = alphabeta(depth + 1, node_index * 2 + i, False, values, alpha, beta, max_depth)
+            best = max(best, val)
+            alpha = max(alpha, best)
+            # Alpha-Beta Pruning condition
+            if beta <= alpha:
+                print(f"Pruned remaining branch at depth {depth} (alpha={alpha}, beta={beta})")
+                break
+        return best
+    else:
+        best = math.inf
+        for i in range(2):
+            val = alphabeta(depth + 1, node_index * 2 + i, True, values, alpha, beta, max_depth)
+            best = min(best, val)
+            beta = min(beta, best)
+            # Alpha-Beta Pruning condition
+            if beta <= alpha:
+                print(f"Pruned remaining branch at depth {depth} (alpha={alpha}, beta={beta})")
+                break
+        return best
+
+# Leaf node values of a binary game tree of depth 3
+leaf_values = [3, 5, 6, 9, 1, 2, 0, -1]
+max_depth = int(math.log2(len(leaf_values)))
+
+print("Leaf Node Values:", leaf_values)
+optimal_value = alphabeta(0, 0, True, leaf_values, -math.inf, math.inf, max_depth)
+print("Optimal Value using Alpha-Beta Pruning:", optimal_value)
